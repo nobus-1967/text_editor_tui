@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 APP_NAME = "Text Editor TUI"
-VERSION = "0.2.0"
-RELEASE = "2026.11"
+VERSION = "1.0.0"
+RELEASE = "2026-12"
 
 CONFIG_DIR = Path.home() / ".config" / "text_editor"
 THEME_FILE = CONFIG_DIR / "theme.json"

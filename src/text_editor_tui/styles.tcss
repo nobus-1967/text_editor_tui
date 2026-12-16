@@ -158,15 +158,22 @@ ModalScreen {
 
 #menu-dialog {
     width: 64;
+    height: 85%;
     background: $menu-background;
     color: $menu-foreground;
 }
 
 #menu-list {
-    height: auto;
-    max-height: 25;
+    height: 1fr;
+    min-height: 6;
     background: $menu-background;
     color: $menu-foreground;
+}
+
+#menu-dialog #dialog-buttons {
+    dock: bottom;
+    height: auto;
+    background: $menu-background;
 }
 
 #menu-list > .option-list--option {
@@ -182,15 +189,23 @@ ModalScreen {
 
 #file-dialog {
     width: 84;
+    height: 85%;
 }
 
 #file-list-wrap {
-    height: 18;
+    height: 1fr;
+    min-height: 6;
     margin-top: 1;
 }
 
 #file-list {
     height: 1fr;
+}
+
+#file-dialog #dialog-buttons {
+    dock: bottom;
+    height: auto;
+    background: $dialog-background;
 }
 
 Toast.-warning,

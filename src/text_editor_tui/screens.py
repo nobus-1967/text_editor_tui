@@ -320,7 +320,7 @@ class InfoScreen(ModalScreen[None]):
 class MenuScreen(ModalScreen["Callable[[], Any] | None"]):
     """A keyboard- and mouse-friendly list of commands for one menu."""
 
-    BINDINGS = [Binding("escape", "close", "Close")]
+    BINDINGS = [Binding("escape", "cancel", "Cancel")]
 
     def __init__(
         self,
@@ -345,7 +345,7 @@ class MenuScreen(ModalScreen["Callable[[], Any] | None"]):
             yield Label(self.menu_title, id="dialog-title")
             yield OptionList(*options, id="menu-list", classes="menu-list")
             with Horizontal(id="dialog-buttons"):
-                yield Button("Close", id="dialog-close")
+                yield Button("Cancel", id="dialog-cancel")
 
     @on(OptionList.OptionSelected, "#menu-list")
     def _selected(self, event: OptionList.OptionSelected) -> None:
@@ -356,13 +356,13 @@ class MenuScreen(ModalScreen["Callable[[], Any] | None"]):
         callback = self.items[index][1]
         self.dismiss(callback)
 
-    @on(Button.Pressed, "#dialog-close")
-    def _close_pressed(self) -> None:
-        """Close the menu."""
+    @on(Button.Pressed, "#dialog-cancel")
+    def _cancel_pressed(self) -> None:
+        """Cancel the menu."""
         self.dismiss(None)
 
-    def action_close(self) -> None:
-        """Close the menu with Escape."""
+    def action_cancel(self) -> None:
+        """Cancel the menu with Escape."""
         self.dismiss(None)
 
 
@@ -512,9 +512,10 @@ class FileDialogScreen(ModalScreen[Path | None]):
     ) -> None:
         """Create a file dialog.
 
-        ``mode`` is ``"open"`` or ``"save"``.  ``patterns`` filters the visible
-        files; files that do not match are hidden unless "Show all files" is
-        enabled.
+        ``mode`` is ``"open"``, ``"save"`` or ``"export"``. ``patterns`` filters
+        the visible files; files that do not match are hidden unless "Show all
+        files" is enabled. The primary action is labelled Open, Save or Export,
+        and Cancel always discards the dialog.
         """
         super().__init__()
         self.mode = mode
@@ -537,11 +538,15 @@ class FileDialogScreen(ModalScreen[Path | None]):
             with VerticalScroll(id="file-list-wrap"):
                 yield self._listing
             with Horizontal(id="dialog-buttons"):
-                yield Button("Up", id="file-up")
-                yield Button("Home", id="file-home")
+                action_label = {
+                    "open": "Open",
+                    "save": "Save",
+                    "export": "Export",
+                }.get(self.mode, "Open")
+                yield Button(action_label, variant="primary", id="file-accept")
                 yield Button("Cancel", id="file-cancel")
-                label = "Open" if self.mode == "open" else "Save"
-                yield Button(label, variant="primary", id="file-accept")
+                yield Button("Up", id="file-up")
+                yield Button("Down", id="file-down")
 
     def on_mount(self) -> None:
         """Populate the listing and focus the path entry."""
@@ -611,10 +616,30 @@ class FileDialogScreen(ModalScreen[Path | None]):
         if self.cwd.parent != self.cwd:
             self._navigate(self.cwd.parent)
 
-    @on(Button.Pressed, "#file-home")
-    def _home_pressed(self) -> None:
-        """Go to the home directory."""
-        self._navigate(Path.home())
+    @on(Button.Pressed, "#file-down")
+    def _down_pressed(self) -> None:
+        """Enter the highlighted child directory, or the first listed one."""
+        candidates: list[Path] = []
+        highlighted = self._listing.highlighted
+        if highlighted is not None:
+            candidates.append(self._directory_at(highlighted))
+        for index in range(self._listing.option_count):
+            candidates.append(self._directory_at(index))
+        candidates.append(Path.home())
+        for path in candidates:
+            if path is not None:
+                self._navigate(path)
+                return
+
+    def _directory_at(self, index: int) -> Path | None:
+        """Return the child directory shown at *index*, or ``None``."""
+        option = self._listing.get_option_at_index(index)
+        if not option.id:
+            return None
+        path = Path(option.id)
+        if path == self.cwd.parent or not path.is_dir():
+            return None
+        return path
 
     @on(Button.Pressed, "#file-cancel")
     def _cancel_pressed(self) -> None:

@@ -1,4 +1,4 @@
-"""Tests for Text Editor TUI 0.2.0."""
+"""Tests for Text Editor TUI 1.0.0."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from textual._xterm_parser import XTermParser
+from textual.widgets import Button
+from textual.widgets.text_area import Selection
 
 from text_editor_tui import text_ops as ops
 from text_editor_tui.compat import restore_alt_key_shortcuts
@@ -69,12 +71,12 @@ class TestAppMetadata(unittest.TestCase):
         self.assertEqual(APP_NAME, "Text Editor TUI")
 
     def test_version(self) -> None:
-        """The application version is 0.2.0."""
-        self.assertEqual(VERSION, "0.2.0")
+        """The application version is 1.0.0."""
+        self.assertEqual(VERSION, "1.0.0")
 
     def test_release(self) -> None:
-        """The release identifier is 2026.11."""
-        self.assertEqual(RELEASE, "2026.11")
+        """The release identifier is 2026-12."""
+        self.assertEqual(RELEASE, "2026-12")
 
     def test_themes(self) -> None:
         """Theme names and definitions are available."""
@@ -181,13 +183,15 @@ class TestCacheAndTempFiles(_IsolatedCacheMixin, unittest.TestCase):
         self.assertEqual(load_temp_file(None), "hello")
 
     def test_cleanup_temp_files(self) -> None:
-        """cleanup_temp_files removes temporary text backup files."""
+        """cleanup_temp_files removes recovery files regardless of extension."""
         directory = self._tmp / "work"
         directory.mkdir()
         (directory / "~doc.txt").write_text("x", encoding="utf-8")
+        (directory / "~script").write_text("x", encoding="utf-8")
         (directory / "doc.txt").write_text("x", encoding="utf-8")
         cleanup_temp_files(directory)
         self.assertFalse((directory / "~doc.txt").exists())
+        self.assertFalse((directory / "~script").exists())
         self.assertTrue((directory / "doc.txt").exists())
 
     def test_clear_pending_text(self) -> None:
@@ -254,6 +258,23 @@ class TestPDFExport(unittest.TestCase):
             export_to_pdf(source, str(self._tmp / "script.pdf"))
 
         self.assertEqual(calls[0][3], str(source.resolve()))
+
+    def test_uses_default_page_layout(self) -> None:
+        """PDF export does not pass any page-orientation switch to Chromium."""
+        source = self._tmp / "notes.txt"
+        source.write_text("hello", encoding="utf-8")
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return None
+
+        with patch("text_editor_tui.helpers.subprocess.run", side_effect=fake_run):
+            export_to_pdf(source, str(self._tmp / "notes.pdf"))
+
+        self.assertFalse(
+            any("orientation" in arg or "landscape" in arg for arg in calls[0])
+        )
 
     def test_missing_chromium(self) -> None:
         """A missing Chromium executable raises a clear error."""
@@ -422,7 +443,7 @@ class TestTextualApp(_IsolatedCacheMixin, unittest.IsolatedAsyncioTestCase):
                     "Reopen (Ctrl+Shift+O)",
                     "Save (Ctrl+S / F2)",
                     "Save As... (Ctrl+Shift+S / F3)",
-                    "Export to PDF (Ctrl+E)",
+                    "Export to PDF... (Ctrl+E)",
                     "Toggle Theme (Alt+T)",
                     "Quit (F10)",
                 ],
@@ -472,6 +493,90 @@ class TestTextualApp(_IsolatedCacheMixin, unittest.IsolatedAsyncioTestCase):
                 await pilot.press("escape")
                 await pilot.pause()
 
+    async def test_menu_dialogs_use_cancel(self) -> None:
+        """File, Edit and Help menu dialogs close with a Cancel button."""
+        app = await self._make_app()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            for title in ("File", "Edit", "Help"):
+                app.open_menu(title, app.menu_items(title))
+                await pilot.pause()
+                labels = [str(button.label) for button in app.screen.query(Button)]
+                self.assertEqual(labels, ["Cancel"])
+                button = app.screen.query_one("#dialog-cancel", Button)
+                self.assertEqual(str(button.label), "Cancel")
+                await pilot.press("escape")
+                await pilot.pause()
+
+    async def test_file_dialog_buttons_and_navigation(self) -> None:
+        """File dialogs expose Open/Save/Export, Cancel, Up and Down."""
+        app = await self._make_app()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            child = self._tmp / "work" / "child"
+            child.mkdir(parents=True)
+            cases = (
+                (
+                    app.action_open_file,
+                    ["Open", "Cancel", "Up", "Down"],
+                ),
+                (
+                    app.action_save_as,
+                    ["Save", "Cancel", "Up", "Down"],
+                ),
+                (
+                    app.action_export_pdf,
+                    ["Export", "Cancel", "Up", "Down"],
+                ),
+            )
+            for action, expected in cases:
+                action()
+                await pilot.pause()
+                labels = [
+                    str(button.label)
+                    for button in app.screen.query("#dialog-buttons Button")
+                ]
+                self.assertEqual(labels, expected)
+                await pilot.press("escape")
+                await pilot.pause()
+
+            (self._tmp / "work").mkdir(exist_ok=True)
+            app.current_file = self._tmp / "work" / "note.txt"
+            app.action_open_file()
+            await pilot.pause()
+            app.screen._down_pressed()
+            await pilot.pause()
+            self.assertEqual(app.screen.cwd, child)
+
+    async def test_clipboard_actions_use_system_clipboard(self) -> None:
+        """Copy, cut and paste use the system clipboard before app memory."""
+        app = await self._make_app()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            app.editor.load_text("alpha beta")
+            app.editor.selection = Selection((0, 0), (0, 5))
+            with patch("text_editor_tui.app.copy_system_clipboard") as system_copy:
+                app.action_copy()
+                await pilot.pause()
+            system_copy.assert_called_once_with("alpha")
+            self.assertEqual(app.clipboard, "alpha")
+
+            app.editor.selection = Selection((0, 6), (0, 10))
+            with patch("text_editor_tui.app.copy_system_clipboard") as system_copy:
+                app.action_cut()
+                await pilot.pause()
+            system_copy.assert_called_once_with("beta")
+            self.assertEqual(app.editor.text, "alpha ")
+
+            with patch(
+                "text_editor_tui.app.paste_system_clipboard",
+                return_value="gamma",
+            ) as system_paste:
+                app.action_paste()
+                await pilot.pause()
+            system_paste.assert_called_once_with()
+            self.assertEqual(app.editor.text, "alpha gamma")
+
     async def test_edit_menu_order(self) -> None:
         """Date/Time and Indent commands are placed as requested in Edit."""
         app = await self._make_app()
@@ -508,6 +613,7 @@ class TestTextualApp(_IsolatedCacheMixin, unittest.IsolatedAsyncioTestCase):
             with patch("text_editor_tui.helpers.subprocess.run", side_effect=fake_run):
                 app.action_export_pdf()
                 await pilot.pause()
+                self.assertEqual(app.screen.dialog_title, "Export to PDF...")
                 app.screen.query_one("#file-path").value = str(pdf_path)
                 app.screen._activate_path()
                 await pilot.pause()

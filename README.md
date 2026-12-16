@@ -1,29 +1,30 @@
 # Text Editor TUI
 
-![](./assets/images/text_editor_tui_0_2.png "Text Editor TUI 0.2.0 Screenshot")
+![](./assets/images/text_editor_tui_1_0.png "Text Editor TUI 1.0.0 Screenshot")
 
 A simple terminal text editor written in Python with [Textual](https://textual.textualize.io/).
 
-**Version 0.2.0 (2026.11).**
+**Version 1.0.0 (2026-12).**
 
 For a full-featured terminal Markdown editor with export to HTML5/CSS3, PDF and plain text, see [Mark Editor TUI](https://github.com/nobus-1967/mark_editor_tui).
 
 ## Features
 
 - Plain text editing with line numbers and multiple color themes.
-- File actions: New, Open, Reopen, Save, Save As, Export to PDF (`Ctrl+E`).
+- File actions: `New`, `Open`, `Reopen`, `Save`, `Save As...`, `Export to PDF...`.
 - PDF export prints the text file directly with headless Chromium.
 - Open text files with any extension or without an extension.
-- For new files and **Save As**, `.txt` is suggested by default, but you can enter another extension or no extension.
-- **Save** preserves the original file name and extension (or lack of extension).
-- Edit actions: Undo, Redo, Cut, Copy, Paste, Find, Replace, Select All, Remove Selection.
+- For new files and `Save As`, `.txt` is suggested by default, but you can enter another extension or no extension.
+- `Save` preserves the original file name and extension (or lack of extension).
+- Edit actions: `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, `Find`, `Replace`, `Select All`, `Remove Selection`.
+- `Cut`, `Copy` and `Paste` use the system clipboard when available and the in-app clipboard as a fallback.
 - Date and time insertion.
 - Indent and outdent selected lines.
-- Line operations: Line Up/Down, Go to Line, Delete Line.
-- Command palette (`Ctrl+P`) and clickable menus: File, Edit, Help.
+- Line operations: `Line Up`/`Down`, `Go to Line`, `Delete Line`.
+- Command palette (`Ctrl+P`) and clickable menus: `File`, `Edit`, `Help`.
 - External changes to the open file are detected and reloaded automatically.
-- Four color themes (`default`, `green`, `magenta`, `blue`) with persistence between runs (Toggle Theme).
-- Built-in keyboard shortcuts and About screens.
+- Four color themes (`default`, `green`, `magenta`, `blue`) with persistence between runs (`Toggle Theme`).
+- Built-in keyboard shortcuts and `About` screens.
 
 ## Requirements
 
@@ -70,16 +71,16 @@ Command-line options:
 
 ### File
 
-| Action        | Shortcut             |
-| :---          | :---                 |
-| New File      | `Ctrl+N`             |
-| Open...       | `Ctrl+O`             |
-| Reopen        | `Ctrl+Shift+O`       |
-| Save          | `Ctrl+S`, `F2`       |
-| Save As...    | `Ctrl+Shift+S`, `F3` |
-| Export to PDF | `Ctrl+E`             |
-| Toggle Theme  | `Alt+T`              |
-| Quit          | `F10`                |
+| Action           | Shortcut             |
+| :---             | :---                 |
+| New File         | `Ctrl+N`             |
+| Open...          | `Ctrl+O`             |
+| Reopen           | `Ctrl+Shift+O`       |
+| Save             | `Ctrl+S`, `F2`       |
+| Save As...       | `Ctrl+Shift+S`, `F3` |
+| Export to PDF... | `Ctrl+E`             |
+| Toggle Theme     | `Alt+T`              |
+| Quit             | `F10`                |
 
 ### Edit
 
@@ -153,6 +154,7 @@ application/
       screens.py
       menubar.py
       text_ops.py
+      clipboard.py
       helpers.py
       themes.py
       constants.py

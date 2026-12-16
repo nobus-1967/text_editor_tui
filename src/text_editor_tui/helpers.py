@@ -80,24 +80,20 @@ def load_temp_file(current_file: Path | None) -> str | None:
     return None
 
 
-def _delete_tilde_files(directory: Path, suffix: str) -> None:
-    """Delete temporary ``~*<suffix>`` files in *directory*."""
+def _delete_tilde_files(directory: Path) -> None:
+    """Delete temporary ``~*`` recovery files in *directory*."""
     try:
         if directory.exists():
             for file_path in directory.iterdir():
-                if (
-                    file_path.is_file()
-                    and file_path.name.startswith("~")
-                    and file_path.name.endswith(suffix)
-                ):
+                if file_path.is_file() and file_path.name.startswith("~"):
                     file_path.unlink()
     except Exception:
         pass
 
 
 def cleanup_temp_files(directory: Path) -> None:
-    """Delete temporary text backup files in *directory*."""
-    _delete_tilde_files(directory, ".txt")
+    """Delete recovery files created for documents in *directory*."""
+    _delete_tilde_files(directory)
 
 
 def clear_pending_text() -> None:

@@ -21,6 +21,8 @@ from textual.widgets import Static, TextArea
 from textual.widgets.text_area import Selection
 
 from text_editor_tui import text_ops
+from text_editor_tui.clipboard import copy_text as copy_system_clipboard
+from text_editor_tui.clipboard import paste_text as paste_system_clipboard
 from text_editor_tui.compat import restore_alt_key_shortcuts
 from text_editor_tui.constants import APP_NAME, DEFAULT_THEME, THEMES, VERSION
 from text_editor_tui.editor import TextEditor
@@ -139,7 +141,7 @@ class TextEditorApp(App[None]):
         ("File", "Reopen", "action_reopen_file", "Ctrl+Shift+O"),
         ("File", "Save", "action_save_file", "Ctrl+S / F2"),
         ("File", "Save As...", "action_save_as", "Ctrl+Shift+S / F3"),
-        ("File", "Export to PDF", "action_export_pdf", "Ctrl+E"),
+        ("File", "Export to PDF...", "action_export_pdf", "Ctrl+E"),
         ("File", "Toggle Theme", "action_toggle_theme", "Alt+T"),
         ("File", "Quit", "action_quit", "F10"),
         ("Edit", "Undo", "action_undo", "F11"),
@@ -511,8 +513,8 @@ class TextEditorApp(App[None]):
         start = self.current_file.parent if self.current_file else Path.cwd()
         self.push_screen(
             FileDialogScreen(
-                mode="save",
-                title="Export to PDF",
+                mode="export",
+                title="Export to PDF...",
                 start=start,
                 start_name=base + ".pdf",
                 patterns=("*.pdf",),
@@ -548,27 +550,29 @@ class TextEditorApp(App[None]):
         self.editor.redo()
 
     def action_copy(self) -> None:
-        """Copy the selection to the clipboard."""
-        text = self.editor.selected_text
-        if text:
-            self.copy_to_clipboard(text)
-            self.notify("Copied to clipboard")
-        else:
-            self.notify("Select text first", severity="warning")
-
-    def action_cut(self) -> None:
-        """Cut the selection to the clipboard."""
+        """Copy the selection to app, system and terminal clipboards."""
         text = self.editor.selected_text
         if not text:
             self.notify("Select text first", severity="warning")
             return
         self.copy_to_clipboard(text)
+        copy_system_clipboard(text)
+        self.notify("Copied to clipboard")
+
+    def action_cut(self) -> None:
+        """Cut the selection to app, system and terminal clipboards."""
+        text = self.editor.selected_text
+        if not text:
+            self.notify("Select text first", severity="warning")
+            return
+        self.copy_to_clipboard(text)
+        copy_system_clipboard(text)
         self.editor.replace_selection("")
         self.editor.focus()
 
     def action_paste(self) -> None:
-        """Paste clipboard text at the cursor."""
-        text = self.clipboard
+        """Paste from the system clipboard, then the app clipboard."""
+        text = paste_system_clipboard() or self.clipboard
         if not text:
             self.notify(
                 "Clipboard is empty; use the terminal paste shortcut",

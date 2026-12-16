@@ -23,7 +23,7 @@ palette hint.
 | Reopen | Ctrl+Shift+O |
 | Save | Ctrl+S, F2 |
 | Save As... | Ctrl+Shift+S, F3 |
-| Export to PDF | Ctrl+E |
+| Export to PDF... | Ctrl+E |
 | Toggle Theme | Alt+T |
 | Quit | F10 |
 
